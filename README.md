@@ -46,7 +46,7 @@ foo_value=default
 
 ## Installing
 
-https://pypi.org/project/async-cast/
+https://pypi.org/project/stackvar/
 
 ```
 pip install -U stackvar
