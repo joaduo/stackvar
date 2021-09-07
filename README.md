@@ -12,7 +12,7 @@ def test():
     Dispatching stack variables to function parameters
     """
     # sending within a context
-    with stackvar.send(foo_value='sent'):
+    with stackvar.send(receiving_function, foo_value='sent'):
         intermediary_func1()
     # passing parameter
     receiving_function(foo_value='passed')
