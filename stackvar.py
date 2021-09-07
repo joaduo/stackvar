@@ -23,10 +23,10 @@ class Factory(Variable):
 
 
 def receive(method):
-    variables_dict = get_declared_variables(method)
-    if not variables_dict:
+    variables = get_stack_variables(method)
+    if not variables:
         return method
-    pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables_dict.items())
+    pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
     first_pos = pos_to_param[0][0]
     last_pos = pos_to_param[-1][0]
     pos_to_param = collections.OrderedDict(pos_to_param)
@@ -39,39 +39,46 @@ def receive(method):
                 if pos in pos_to_param:
                     passed.add(pos_to_param[pos])
         for k in kw:
-            if k in passed:
-                raise StackVarNameError(f'Multiple values passed for {k} parameter.')
+            # if k is already in kw
+            # the error will raise when calling the method (as if undecorated)
+            # we don't care here
             passed.add(k)
-        non_passed = set(variables_dict) - passed
+        non_passed = set(variables) - passed
         undeclared_diff = _storage.get_undeclared_diff(non_passed)
         if not undeclared_diff:
+            # All variables are declared in the stackvar.namespace
+            # No need to declare them in this scope
             for k in non_passed:
                 kw[k] = _storage[k]
             return method(*a, **kw)
-        sent_variables = {}
+        # Gather variables and values
+        undeclared_variables = {}
         missing = []
         for k in undeclared_diff:
-            anno, value, pos = variables_dict[k]
+            anno, value, pos = variables[k]
             if value == inspect._empty:
+                # Gather non declared empty values (no default value)
                 # [(pos,name),...]
-                missing.append((variables_dict[k][2], k))
+                missing.append((variables[k][2], k))
                 continue
             if isinstance(anno, Factory):
+                # We declared the stack variable type as a factory
                 value = value()
-            sent_variables[k] = value
+            undeclared_variables[k] = value
         if missing:
-            # Print right order
+            # Print in the right order
             missing = [n for _,n in sorted(missing)]
+            # We try to mimic a standard TypeError output
             raise TypeError(f'{method.__name__}() missing {len(missing)} required positional stack variable'
                             f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
-        with _storage.send_variables(sent_variables):
+        with _storage.send_variables(undeclared_variables):
             for k in undeclared_diff:
                 kw[k] = _storage[k]
             return method(*a, **kw)
     return wrapper
 
 
-def get_declared_variables(method):
+def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
     sign = get_typed_signature(method)
     variables_dict = collections.OrderedDict()
     for pos, (param_name, param) in enumerate(sign.parameters.items()):
