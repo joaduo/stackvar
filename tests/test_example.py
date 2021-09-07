@@ -5,7 +5,7 @@ def test():
     """
     Demo dispatching stack variables
     """
-    # Sending withing a context
+    # Sending within a context
     with sv.send(foo_value='sent'):
         assert intermediary_func1() == 'sent'
     # Using the default value

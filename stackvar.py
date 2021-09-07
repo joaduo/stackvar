@@ -34,7 +34,7 @@ def receive(method):
     @wraps(method)
     def wrapper(*a, **kw):
         passed = set()
-        if first_pos <= (len(a) - 1):
+        if first_pos < len(a):
             for pos in range(first_pos, max(last_pos + 1, len(a))):
                 if pos in pos_to_param:
                     passed.add(pos_to_param[pos])
@@ -151,7 +151,7 @@ class _VariablesStorage:
         current_vars = self.__contains__(key)
         if current_vars:
             return current_vars[key]
-        raise StackVarNameError(f'stack variable {key!r} is not defined')
+        raise StackVarNameError(f'stack variable {key!r} is not defined in thread scope')
 
     def __contains__(self, key):
         stack = self._thread_stacks[threading.get_ident()]
@@ -170,7 +170,7 @@ class _VariablesStorage:
         stack = self._thread_stacks[threading.get_ident()]
         current_vars = self.__contains__(key)
         if not current_vars:
-            raise StackVarNameError(f'stack variable {key!r} is not defined')
+            raise StackVarNameError(f'stack variable {key!r} is not defined in thread scope')
         elif current_vars and current_vars is not stack[-1]:
             current_vars = stack[-1]
         current_vars[key] = value
