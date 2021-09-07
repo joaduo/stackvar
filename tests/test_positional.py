@@ -6,7 +6,7 @@ def test():
     Demo testing positional parameter
     """
     # Sending withing a context
-    with sv.send(foo_value='sent'):
+    with sv.send(receiving_function, foo_value='sent'):
         assert intermediary_func1() == 'sent'
     # Using the default value
     try:
@@ -14,7 +14,7 @@ def test():
         assert intermediary_func1() == 'default'
         raise AssertionError('Should raise TypeError')
     except TypeError as exc:
-        assert exc.args == ('receiving_function() missing 1 required positional stack variable: foo_value',)
+        assert 'receiving_function() missing 1 required positional stack variable: ' in exc.args[0]
     # Overriding before dispatching
     assert intermediary_func1(override=True) == 'overriden'
     # Calling directly passing the value
@@ -23,7 +23,7 @@ def test():
  
 def intermediary_func1(override=False):
     if override:
-        with sv.send(foo_value='overriden'):
+        with sv.send(receiving_function, foo_value='overriden'):
             return intermediary_func2()
     return intermediary_func2()
  

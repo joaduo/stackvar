@@ -6,7 +6,7 @@ def test():
     assert intermediary_func1() == {'count': 1}
     foo = defaultdict(int)
     foo['count'] = 2
-    with sv.send(foo=foo):
+    with sv.send(receiving_function, foo=foo):
         assert intermediary_func1() == {'count': 3}
     foo = defaultdict(int)
     foo['count'] = 5

@@ -6,15 +6,35 @@ from typing import (
     Any,
     Callable,
     Dict,
+    Union,
 )
 from pydantic.typing import ForwardRef, evaluate_forwardref
 
 
-def send(**stack_variables):
+GLOBAL_NAMESPACE = 'global::'
+def send_global(**stack_variables):
+    stack_variables = {_param_to_key(GLOBAL_NAMESPACE, n):v for n,v in stack_variables.items()}
     return _storage.send_variables(stack_variables)
 
 
+def send(receiver: Union[str,Callable[..., Any]], **stack_variables):
+    if isinstance(receiver, str):
+        namespace = receiver
+    else:
+        namespace = solve_namespace(receiver)
+    stack_variables = {_param_to_key(namespace, n):v for n,v in stack_variables.items()}
+    return _storage.send_variables(stack_variables)
+
+
+def solve_namespace(receiver):
+    return f'ns::{receiver.__module__}.{receiver.__qualname__}'
+
+
 class Variable:
+    pass
+
+
+class Global:
     pass
 
 
@@ -23,7 +43,8 @@ class Factory(Variable):
 
 
 def receive(method):
-    variables = get_stack_variables(method)
+    namespace = solve_namespace(method)
+    variables = {_param_to_key(namespace, n):v for n,v in get_stack_variables(method).items()}
     if not variables:
         return method
     pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
@@ -38,18 +59,18 @@ def receive(method):
             for pos in range(first_pos, max(last_pos + 1, len(a))):
                 if pos in pos_to_param:
                     passed.add(pos_to_param[pos])
-        for k in kw:
+        for n in kw:
             # if k is already in kw
             # the error will raise when calling the method (as if undecorated)
             # we don't care here
-            passed.add(k)
+            passed.add(_param_to_key(namespace, n))
         non_passed = set(variables) - passed
         undeclared_diff = _storage.get_undeclared_diff(non_passed)
         if not undeclared_diff:
             # All variables are declared in the stackvar.namespace
             # No need to declare them in this scope
             for k in non_passed:
-                kw[k] = _storage[k]
+                kw[_key_to_param(k)] = _storage[k]
             return method(*a, **kw)
         # Gather variables and values
         undeclared_variables = {}
@@ -67,13 +88,14 @@ def receive(method):
             undeclared_variables[k] = value
         if missing:
             # Print in the right order
-            missing = [n for _,n in sorted(missing)]
+            missing = [repr(n) for _,n in sorted(missing)]
             # We try to mimic a standard TypeError output
-            raise TypeError(f'{method.__name__}() missing {len(missing)} required positional stack variable'
-                            f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
+            raise StackVarTypeError(f'{method.__name__}() missing {len(missing)} '
+                                    'required positional stack variable'
+                                    f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
         with _storage.send_variables(undeclared_variables):
-            for k in undeclared_diff:
-                kw[k] = _storage[k]
+            for k in non_passed:
+                kw[_key_to_param(k)] = _storage[k]
             return method(*a, **kw)
     return wrapper
 
@@ -113,37 +135,40 @@ def get_typed_annotation(param: inspect.Parameter, globalns: Dict[str, Any]) -> 
     return annotation
 
 
-class StackVarNameError(NameError):
+class StackVarLookupError(LookupError):
     pass
+
+
+class StackVarTypeError(TypeError):
+    pass
+
+
+def _param_to_key(namespace, param_name):
+    return f'{namespace}|{param_name}'
+
+
+def _key_to_param(key):
+    return key.split('|')[1]
 
 
 class _VariablesStorage:
     def __init__(self):
         self._thread_stacks = collections.defaultdict(list)
 
-    def send_variables(self, variables_dict, override_dict=None):
-        override_dict = override_dict or {}
-        for k in variables_dict:
-            assert isinstance(k, str), f'Stack variable name {k!r} must be string not {type(k)}'
+    def send_variables(self, variables_dict: Dict[str,Any]):
         created = False
         stack = self._thread_stacks[threading.get_ident()]
         common = None
-        should_override = None
         if stack:
-            common = set(variables_dict) & stack[-1]
-            should_override = set(k for k in common if not override_dict.get(k, False))
-        if should_override:
-            raise StackVarNameError('You are trying to override existing'
-                                    f' stack variables:{",".join(should_override)}'
-                                    '. Specify the override flag when declaring.')
+            common = set(variables_dict) & set(stack[-1])
         if not stack or common:
             created = True
             stack.append(dict())
         length = len(stack)
-        current_vars = stack[length - 1]
+        current_vars = stack[-1]
+        current_vars.update(variables_dict)
         class WithCtx:
             def __enter__(self):
-                current_vars.update(variables_dict)
                 return variables_dict
             def __exit__(self, exc_type, exc_val, exc_tb):
                 if created:
@@ -158,7 +183,7 @@ class _VariablesStorage:
         current_vars = self.__contains__(key)
         if current_vars:
             return current_vars[key]
-        raise StackVarNameError(f'stack variable {key!r} is not defined in thread scope')
+        raise StackVarLookupError(f'stack variable {key!r} is not defined in thread scope')
 
     def __contains__(self, key):
         stack = self._thread_stacks[threading.get_ident()]
@@ -169,32 +194,34 @@ class _VariablesStorage:
     def get_undeclared_diff(self, keys):
         stack = self._thread_stacks[threading.get_ident()]
         if stack:
-            diff = keys - set.union(*(set(v.keys()) for v in stack))
+            diff = keys - set.union(*(set(v) for v in stack))
             return diff
         return keys
-
-    def __setitem__(self, key, value):
-        stack = self._thread_stacks[threading.get_ident()]
-        current_vars = self.__contains__(key)
-        if not current_vars:
-            raise StackVarNameError(f'stack variable {key!r} is not defined in thread scope')
-        elif current_vars and current_vars is not stack[-1]:
-            current_vars = stack[-1]
-        current_vars[key] = value
 
 
 _storage = _VariablesStorage()
 
 
-class _Namespace:
-    def __getattr__(self, name):
-        if name in _storage:
-            return _storage[name]
-        raise AttributeError(f'Stack variable {name} undefined')
-    def __getitem__(self, name):
-        return _storage[name]
-    def __contains__(self, name):
-        return name in _storage
+class _empty:
+    pass
 
 
-namespace = _Namespace()
+def lookup(receiver: Union[str,Callable[..., Any]],
+           name: str,
+           default: Any=_empty) -> Any:
+    if isinstance(receiver, str):
+        namespace = receiver
+    else:
+        namespace = solve_namespace(receiver)
+    key = _param_to_key(namespace, name)
+    if key in _storage:
+        return _storage[key]
+    if default != _empty:
+        return default
+    raise StackVarLookupError(f'stack variable {key!r} is not defined in thread scope')
+
+
+def lookup_global(name: str,
+                  default: Any=_empty) -> Any:
+    return lookup(GLOBAL_NAMESPACE, name, default)
+

@@ -6,7 +6,7 @@ def test():
     Demo dispatching stack variables
     """
     # Sending within a context
-    with sv.send(foo_value='sent'):
+    with sv.send(receiving_function, foo_value='sent'):
         assert intermediary_func1() == 'sent'
     # Using the default value
     assert receiving_function() == 'default'
@@ -20,7 +20,7 @@ def test():
  
 def intermediary_func1(override=False):
     if override:
-        with sv.send(foo_value='overriden'):
+        with sv.send(receiving_function, foo_value='overriden'):
             return intermediary_func2()
     return intermediary_func2()
  

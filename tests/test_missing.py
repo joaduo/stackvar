@@ -6,17 +6,17 @@ def test():
         intermediary_func1()
         raise AssertionError('Should raise TypeError')
     except TypeError as exc:
-        assert exc.args == ('receiving_function() missing 2 required positional stack variables: foo, bar',)
+        assert 'receiving_function() missing 2 required positional stack variables:' in exc.args[0]
     try:
         receiving_function()
         raise AssertionError('Should raise TypeError')
     except TypeError as exc:
-        assert exc.args == ('receiving_function() missing 2 required positional stack variables: foo, bar',)
+        assert 'receiving_function() missing 2 required positional stack variables:' in exc.args[0]
     try:
         receiving_function(foo=1)
         raise AssertionError('Should raise TypeError')
     except TypeError as exc:
-        assert exc.args == ('receiving_function() missing 1 required positional stack variable: bar',)
+        assert 'receiving_function() missing 1 required positional stack variable:' in exc.args[0]
 
  
 def intermediary_func1():
