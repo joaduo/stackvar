@@ -1,4 +1,5 @@
 import stackvar as sv
+import stackvar
 
 
 def test():
@@ -6,7 +7,7 @@ def test():
     Demo dispatching stack variables
     """
     # Sending within a context
-    with sv.send(receiving_function, foo_value='sent'):
+    with sv.send(foo_value='sent'):
         assert intermediary_func1() == 'sent'
     # Using the default value
     assert receiving_function() == 'default'
@@ -20,7 +21,7 @@ def test():
  
 def intermediary_func1(override=False):
     if override:
-        with sv.send(receiving_function, foo_value='overriden'):
+        with sv.send(foo_value='overriden'):
             return intermediary_func2()
     return intermediary_func2()
  
@@ -29,7 +30,7 @@ def intermediary_func2():
     return receiving_function()
 
 
-@sv.receive
+@sv.receive(stackvar.GLOBAL_NAMESPACE)
 def receiving_function(foo_value: sv.Variable = 'default'):
     return foo_value
 

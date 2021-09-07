@@ -12,22 +12,29 @@ from pydantic.typing import ForwardRef, evaluate_forwardref
 
 
 GLOBAL_NAMESPACE = 'global::'
-def send_global(**stack_variables):
-    stack_variables = {_param_to_key(GLOBAL_NAMESPACE, n):v for n,v in stack_variables.items()}
-    return _storage.send_variables(stack_variables)
 
 
-def send(receiver: Union[str,Callable[..., Any]], **stack_variables):
-    if isinstance(receiver, str):
-        namespace = receiver
+def send(*args, **stack_variables):
+    if args:
+        assert len(args) == 1, 'Provide only 1 positional argument'
+        namespace = solve_namespace(args[0])
     else:
-        namespace = solve_namespace(receiver)
+        namespace = GLOBAL_NAMESPACE
     stack_variables = {_param_to_key(namespace, n):v for n,v in stack_variables.items()}
     return _storage.send_variables(stack_variables)
 
 
 def solve_namespace(receiver):
-    return f'ns::{receiver.__module__}.{receiver.__qualname__}'
+    if isinstance(receiver, str):
+        return receiver
+    elif hasattr(receiver, '__qualname__'):
+        qualname = receiver.__qualname__
+        return f'ns::{receiver.__module__}.{qualname}'
+    elif type(receiver) == type:
+        return f'ns::{receiver.__module__}.{receiver.__name__}'
+    else:
+        return f'ns::{receiver.__module__}.{receiver.__class__.__name__}'
+    raise StackVarTypeError(f'Canno handle receiver type {type(receiver)}')
 
 
 class Variable:
@@ -42,62 +49,66 @@ class Factory(Variable):
     pass
 
 
-def receive(method):
-    namespace = solve_namespace(method)
-    variables = {_param_to_key(namespace, n):v for n,v in get_stack_variables(method).items()}
-    if not variables:
-        return method
-    pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
-    first_pos = pos_to_param[0][0]
-    last_pos = pos_to_param[-1][0]
-    pos_to_param = collections.OrderedDict(pos_to_param)
+class receive:
+    def __init__(self, namespace=None):
+        self.namespace = namespace
 
-    @wraps(method)
-    def wrapper(*a, **kw):
-        passed = set()
-        if first_pos < len(a):
-            for pos in range(first_pos, max(last_pos + 1, len(a))):
-                if pos in pos_to_param:
-                    passed.add(pos_to_param[pos])
-        for n in kw:
-            # if k is already in kw
-            # the error will raise when calling the method (as if undecorated)
-            # we don't care here
-            passed.add(_param_to_key(namespace, n))
-        non_passed = set(variables) - passed
-        undeclared_diff = _storage.get_undeclared_diff(non_passed)
-        if not undeclared_diff:
-            # All variables are declared in the stackvar.namespace
-            # No need to declare them in this scope
-            for k in non_passed:
-                kw[_key_to_param(k)] = _storage[k]
-            return method(*a, **kw)
-        # Gather variables and values
-        undeclared_variables = {}
-        missing = []
-        for k in undeclared_diff:
-            anno, value, pos = variables[k]
-            if value == inspect._empty:
-                # Gather non declared empty values (no default value)
-                # [(pos,name),...]
-                missing.append((variables[k][2], k))
-                continue
-            if isinstance(anno, Factory):
-                # We declared the stack variable type as a factory
-                value = value()
-            undeclared_variables[k] = value
-        if missing:
-            # Print in the right order
-            missing = [repr(n) for _,n in sorted(missing)]
-            # We try to mimic a standard TypeError output
-            raise StackVarTypeError(f'{method.__name__}() missing {len(missing)} '
-                                    'required positional stack variable'
-                                    f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
-        with _storage.send_variables(undeclared_variables):
-            for k in non_passed:
-                kw[_key_to_param(k)] = _storage[k]
-            return method(*a, **kw)
-    return wrapper
+    def __call__(self, method):
+        namespace = self.namespace and solve_namespace(self.namespace) or solve_namespace(method)
+        variables = {_param_to_key(namespace, n):v for n,v in get_stack_variables(method).items()}
+        if not variables:
+            return method
+        pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
+        first_pos = pos_to_param[0][0]
+        last_pos = pos_to_param[-1][0]
+        pos_to_param = collections.OrderedDict(pos_to_param)
+
+        @wraps(method)
+        def wrapper(*a, **kw):
+            passed = set()
+            if first_pos < len(a):
+                for pos in range(first_pos, max(last_pos + 1, len(a))):
+                    if pos in pos_to_param:
+                        passed.add(pos_to_param[pos])
+            for n in kw:
+                # if k is already in kw
+                # the error will raise when calling the method (as if undecorated)
+                # we don't care here
+                passed.add(_param_to_key(namespace, n))
+            non_passed = set(variables) - passed
+            undeclared_diff = _storage.get_undeclared_diff(non_passed)
+            if not undeclared_diff:
+                # All variables are declared in the stackvar.namespace
+                # No need to declare them in this scope
+                for k in non_passed:
+                    kw[_key_to_param(k)] = _storage[k]
+                return method(*a, **kw)
+            # Gather variables and values
+            undeclared_variables = {}
+            missing = []
+            for k in undeclared_diff:
+                anno, value, pos = variables[k]
+                if value == inspect._empty:
+                    # Gather non declared empty values (no default value)
+                    # [(pos,name),...]
+                    missing.append((variables[k][2], k))
+                    continue
+                if isinstance(anno, Factory):
+                    # We declared the stack variable type as a factory
+                    value = value()
+                undeclared_variables[k] = value
+            if missing:
+                # Print in the right order
+                missing = [repr(n) for _,n in sorted(missing)]
+                # We try to mimic a standard TypeError output
+                raise StackVarTypeError(f'{method.__name__}() missing {len(missing)} '
+                                        'required positional stack variable'
+                                        f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
+            with _storage.send_variables(undeclared_variables):
+                for k in non_passed:
+                    kw[_key_to_param(k)] = _storage[k]
+                return method(*a, **kw)
+        return wrapper
 
 
 def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
@@ -209,10 +220,7 @@ class _empty:
 def lookup(receiver: Union[str,Callable[..., Any]],
            name: str,
            default: Any=_empty) -> Any:
-    if isinstance(receiver, str):
-        namespace = receiver
-    else:
-        namespace = solve_namespace(receiver)
+    namespace = solve_namespace(receiver)
     key = _param_to_key(namespace, name)
     if key in _storage:
         return _storage[key]
