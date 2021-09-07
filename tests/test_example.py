@@ -15,6 +15,7 @@ def test():
     assert intermediary_func1(override=True) == 'overriden'
     # Calling directly passing the value
     assert receiving_function(foo_value='passed') == 'passed'
+    assert receiving_function('passed') == 'passed'
 
  
 def intermediary_func1(override=False):
