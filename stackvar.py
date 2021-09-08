@@ -6,7 +6,6 @@ from typing import (
     Any,
     Callable,
     Dict,
-    Union,
 )
 from pydantic.typing import ForwardRef, evaluate_forwardref
 from collections import namedtuple
@@ -28,14 +27,14 @@ class DEFAULT_NAMESPACE(_Namespace):
     pass
 
 
-def send(*args, **stack_variables):
-    if args:
-        assert len(args) == 1, 'Provide only 1 positional argument'
-        namespace = solve_namespace(args[0])
-    else:
-        namespace = _storage.get_current_namespace()
-    stack_variables = {_param_to_key(namespace, n):v for n,v in stack_variables.items()}
-    return _storage.send_variables(stack_variables)
+def send(*namespaces, **stack_variables):
+    if not namespaces:
+        namespaces = [_storage.get_current_namespace()]
+    namespaced_variables = {}
+    for nspace in namespaces:
+        for varn, value in stack_variables.items():
+            namespaced_variables[_param_to_key(nspace, varn)] = value
+    return _storage.send_variables(namespaced_variables)
 
 
 def push_namespace(namespace, **stack_variables):
@@ -186,6 +185,8 @@ class StackVarTypeError(TypeError):
 
 
 def _param_to_key(namespace, param_name):
+    if not isinstance(namespace, str):
+        namespace = solve_namespace(namespace)
     return f'{namespace}|{param_name}'
 
 
@@ -255,7 +256,7 @@ def _lookup(namespace: Any,
            name: str,
            default: Any=_empty) -> Any:
     namespace = namespace or _storage.get_current_namespace()
-    key = _param_to_key(solve_namespace(namespace), name)
+    key = _param_to_key(namespace, name)
     if key in _storage:
         return _storage[key]
     if default != _empty:
@@ -284,12 +285,12 @@ def get(*args, **variables):
             name = args[0]
             default = _empty
         elif len(args) == 2:
-            namespace = solve_namespace(args[0])
+            namespace = args[0]
             name = args[1]
             default = _empty
     else:
         if len(args) == 1:
-            namespace = solve_namespace(args[0])
+            namespace = args[0]
         else:
             # They are passing more than 1 positional arguments with kwargs present
             assert not args, 'Please provide 0 or 1 positional arguments when passing kwargs'
@@ -304,7 +305,7 @@ def get(*args, **variables):
 
 class Namespace:
     def __init__(self, namespace=GLOBAL_NAMESPACE):
-        self.namespace = solve_namespace(namespace)
+        self.namespace = namespace
     def __getattr__(self, name):
         key = _param_to_key(self.namespace, name)
         if key in _storage:
