@@ -143,7 +143,7 @@ class receive:
 
 
 def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
-    sign = get_typed_signature(method)
+    sign = _get_typed_signature(method)
     variables_dict = collections.OrderedDict()
     for pos, (param_name, param) in enumerate(sign.parameters.items()):
         if issubclass(param.annotation, Variable):
@@ -151,7 +151,7 @@ def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
     return variables_dict
 
 
-def get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
+def _get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
     # From FastAPI (MIT License)
     signature = inspect.signature(call)
     globalns = getattr(call, "__globals__", {})
@@ -160,7 +160,7 @@ def get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
             name=param.name,
             kind=param.kind,
             default=param.default,
-            annotation=get_typed_annotation(param, globalns),
+            annotation=_get_typed_annotation(param, globalns),
         )
         for param in signature.parameters.values()
     ]
@@ -168,7 +168,7 @@ def get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
     return typed_signature
 
 
-def get_typed_annotation(param: inspect.Parameter, globalns: Dict[str, Any]) -> Any:
+def _get_typed_annotation(param: inspect.Parameter, globalns: Dict[str, Any]) -> Any:
     # From FastAPI (MIT License)
     annotation = param.annotation
     if isinstance(annotation, str):
@@ -193,7 +193,7 @@ def _key_to_param(key):
     return key.split('|')[1]
 
 
-SentPack = namedtuple('SentPack', 'namespace variables')
+_SentPack = namedtuple('_SentPack', 'namespace variables')
 
 
 class _VariablesStorage:
@@ -206,7 +206,7 @@ class _VariablesStorage:
         length = len(stack) + 1
         class WithCtx:
             def __enter__(self):
-                pack = SentPack(namespace, dict())
+                pack = _SentPack(namespace, dict())
                 stack.append(pack)
                 pack.variables.update(variables_dict)
                 return variables_dict
@@ -251,7 +251,7 @@ class _empty:
     pass
 
 
-def lookup(namespace: Any,
+def _lookup(namespace: Any,
            name: str,
            default: Any=_empty) -> Any:
     namespace = namespace or _storage.get_current_namespace()
@@ -297,14 +297,9 @@ def get(*args, **variables):
         if len(variables) == 1:
             name, default = next(iter(variables.items()))
         else:
-            return tuple(lookup(namespace, n, d) for n, d in variables.items())
+            return tuple(_lookup(namespace, n, d) for n, d in variables.items())
     assert isinstance(name, str), f'Please provide variable name as string not {type(name)}'
-    return lookup(namespace, name, default)
-
-
-def lookup_global(name: str,
-                  default: Any=_empty) -> Any:
-    return lookup(GLOBAL_NAMESPACE, name, default)
+    return _lookup(namespace, name, default)
 
 
 class Namespace:
