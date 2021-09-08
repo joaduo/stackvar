@@ -1,13 +1,10 @@
 import stackvar as sv
-import stackvar
+# import stackvar
 
 
 def test():
-    """
-    Demo testing positional parameter
-    """
     # Sending withing a context
-    with sv.send_global(foo_value='sent'):
+    with sv.send(receiving_function, foo_value='sent'):
         assert intermediary_func1() == 'sent'
     # Overriding before dispatching
     assert intermediary_func1(override=True) == 'overriden'
@@ -15,7 +12,7 @@ def test():
  
 def intermediary_func1(override=False):
     if override:
-        with sv.send_global(foo_value='overriden'):
+        with sv.send(receiving_function, foo_value='overriden'):
             return intermediary_func2()
     return intermediary_func2()
  
@@ -25,7 +22,7 @@ def intermediary_func2():
 
 
 def receiving_function():
-    foo_value = stackvar.lookup_global('foo_value', 'default')
+    foo_value = sv.lookup(receiving_function, 'foo_value', 'default')
     return foo_value
 
 

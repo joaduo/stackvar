@@ -21,7 +21,7 @@ def intermediary_func2():
     return receiving_function()
 
 
-@sv.receive
+@sv.receive()
 def receiving_function(foo: sv.Factory=defaultdict(int)):
     foo['count'] += 1
     return foo

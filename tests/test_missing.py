@@ -27,7 +27,7 @@ def intermediary_func2():
     receiving_function()
 
 
-@sv.receive
+@sv.receive()
 def receiving_function(baz, foo: sv.Variable, bar: sv.Variable):
     print(foo, bar, baz)
 

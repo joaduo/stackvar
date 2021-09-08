@@ -2,9 +2,6 @@ import stackvar as sv
 
 
 def test():
-    """
-    Demo testing positional parameter
-    """
     # Sending withing a context
     with sv.send(receiving_function, foo_value='sent'):
         assert intermediary_func1() == 'sent'
@@ -32,7 +29,7 @@ def intermediary_func2():
     return receiving_function()
 
 
-@sv.receive
+@sv.receive()
 def receiving_function(foo_value: sv.Variable):
     return foo_value
 
