@@ -27,7 +27,7 @@ def intermediary_func1():
 def intermediary_func2():
     receiving_function()
 
-@stackvar.receive
+@stackvar.receive()
 def receiving_function(foo_value: stackvar.Variable = 'default'):
     print(f'foo_value={foo_value}')
 

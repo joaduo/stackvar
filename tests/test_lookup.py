@@ -1,5 +1,4 @@
 import stackvar as sv
-import stackvar
 
 
 def test():
@@ -22,7 +21,7 @@ def intermediary_func2():
 
 
 def receiving_function():
-    foo_value = stackvar.lookup_global('foo_value', 'default')
+    foo_value = sv.get(foo_value='default')
     return foo_value
 
 

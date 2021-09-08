@@ -25,7 +25,7 @@ def intermediary_func2():
     return receiving_function()
 
 
-@sv.namespace('mynamespace')
+@sv.receive('mynamespace')
 def receiving_function(foo_value: sv.Variable = 'default'):
     return foo_value
 

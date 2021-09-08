@@ -46,8 +46,6 @@ def push_namespace(namespace, **stack_variables):
 def solve_namespace(receiver):
     # https://docs.python.org/3/library/inspect.html#types-and-members
     if isinstance(receiver, str):
-        if not receiver.startswith('ns::'):
-            receiver = f'ns::{receiver}'
         return receiver
     elif receiver == GLOBAL_NAMESPACE:
         return receiver.namespace
@@ -144,11 +142,6 @@ class receive:
         return wrapper
 
 
-class namespace(receive):
-    def __init__(self, namespace=GLOBAL_NAMESPACE):
-        super().__init__(namespace)
-
-
 def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
     sign = get_typed_signature(method)
     variables_dict = collections.OrderedDict()
@@ -210,14 +203,12 @@ class _VariablesStorage:
     def send_variables(self, variables_dict: Dict[str,Any], current_namespace=None):
         namespace = current_namespace or self.get_current_namespace()
         stack = self._thread_stacks[threading.get_ident()]
-        pack = SentPack(namespace, dict())
-        stack.append(pack)
-        length = len(stack)
-        pack.variables.update(variables_dict)
-#         from pprint import pprint
-#         pprint(dict(self._thread_stacks))
+        length = len(stack) + 1
         class WithCtx:
             def __enter__(self):
+                pack = SentPack(namespace, dict())
+                stack.append(pack)
+                pack.variables.update(variables_dict)
                 return variables_dict
             def __exit__(self, exc_type, exc_val, exc_tb):
                 assert len(stack) == length, 'You must exit contexts in the correct order'
@@ -269,10 +260,65 @@ def lookup(namespace: Any,
         return _storage[key]
     if default != _empty:
         return default
-    raise StackVarLookupError(f'stack variable {key!r} is not defined in thread scope')
+    raise StackVarLookupError(f'Stack variable {key!r} is not defined in thread scope')
+
+
+def get(*args, **variables):
+    """
+    Examples:
+        get(foo=10)                # lookup 'foo' stack variable in the global namespace, use 10 as default if missing
+        get('mynamespace', foo=10) # same as above, but inside the namespace 'mynamespace'
+
+        get('foo')                # lookup 'foo' stack variable in the global namespace, no default value
+                                  # raises StackVarLookupError if not found
+        get('mynamespace', 'foo') # same as above, but inside the namespace 'mynamespace'
+
+    Note that when you provide a namespace it can be string or any object,
+    as far as `stackvar.solve_namespace` can solve a string for it.
+    """
+    assert 0 <= len(args) <= 2, 'Only provide 0, 1 or 2 positional arguments'
+    if not variables:
+        assert args, 'Please provide arguments.'
+        if len(args) == 1 and not variables:
+            namespace = _storage.get_current_namespace()
+            name = args[0]
+            default = _empty
+        elif len(args) == 2:
+            namespace = solve_namespace(args[0])
+            name = args[1]
+            default = _empty
+    else:
+        if len(args) == 1:
+            namespace = solve_namespace(args[0])
+        else:
+            # They are passing more than 1 positional arguments with kwargs present
+            assert not args, 'Please provide 0 or 1 positional arguments when passing kwargs'
+            namespace = _storage.get_current_namespace()
+        if len(variables) == 1:
+            name, default = next(iter(variables.items()))
+        else:
+            return tuple(lookup(namespace, n, d) for n, d in variables.items())
+    assert isinstance(name, str), f'Please provide variable name as string not {type(name)}'
+    return lookup(namespace, name, default)
 
 
 def lookup_global(name: str,
                   default: Any=_empty) -> Any:
     return lookup(GLOBAL_NAMESPACE, name, default)
+
+
+class Namespace:
+    def __init__(self, namespace=GLOBAL_NAMESPACE):
+        self.namespace = solve_namespace(namespace)
+    def __getattr__(self, name):
+        key = _param_to_key(self.namespace, name)
+        if key in _storage:
+            return _storage[key]
+        raise AttributeError(f'Stack variable {name} undefined')
+    def __getitem__(self, name):
+        key = _param_to_key(self.namespace, name)
+        return _storage[key]
+    def __contains__(self, name):
+        key = _param_to_key(self.namespace, name)
+        return key in _storage
 

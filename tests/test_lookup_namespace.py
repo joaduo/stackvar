@@ -22,7 +22,9 @@ def intermediary_func2():
 
 
 def receiving_function():
-    foo_value = sv.lookup(receiving_function, 'foo_value', 'default')
+    foo_value = sv.get(receiving_function, foo_value='default')
+    assert foo_value == sv.get(receiving_function, 'foo_value')
+    assert foo_value == sv.Namespace(receiving_function).foo_value
     return foo_value
 
 
