@@ -8,6 +8,29 @@ def test():
         assert intermediary_func1() == 'sent'
     # Overriding before dispatching
     assert intermediary_func1(override=True) == 'overriden'
+    with sv.send(receiving_function2, foo=1, bar=2):
+        assert receiving_function2() == (1, 2)
+    with sv.send(receiving_function2, foo=1):
+        assert receiving_function2() == (1, None)
+    with sv.send(receiving_function3, foo=1, bar=2):
+        assert receiving_function3() == (1, 2)
+    with sv.send(receiving_function3, foo=1):
+        try:
+            receiving_function3()
+            raise AssertionError('Should raise AttributeError')
+        except AttributeError:
+            pass
+
+
+def receiving_function2():
+    foo, bar = sv.get(receiving_function2, foo=None, bar=None)
+    return foo, bar
+
+
+def receiving_function3():
+    ns = sv.Namespace(receiving_function3)
+    foo, bar = ns.foo, ns.bar
+    return foo, bar
 
  
 def intermediary_func1(override=False):

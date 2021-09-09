@@ -310,7 +310,7 @@ class Namespace:
         key = _param_to_key(self.namespace, name)
         if key in _storage:
             return _storage[key]
-        raise AttributeError(f'Stack variable {name} undefined')
+        raise AttributeError(f'Stack variable {name!r} undefined')
     def __getitem__(self, name):
         key = _param_to_key(self.namespace, name)
         return _storage[key]
