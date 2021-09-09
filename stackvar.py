@@ -205,9 +205,10 @@ class _VariablesStorage:
         namespace = current_namespace or self.get_current_namespace()
         stack = self._thread_stacks[threading.get_ident()]
         length = len(stack) + 1
+        last_pack = stack[-1] if stack else _SentPack(namespace, dict())
         class WithCtx:
             def __enter__(self):
-                pack = _SentPack(namespace, dict())
+                pack = _SentPack(namespace, last_pack.variables.copy())
                 stack.append(pack)
                 pack.variables.update(variables_dict)
                 return variables_dict
@@ -225,22 +226,23 @@ class _VariablesStorage:
     def _get_stack(self):
         return self._thread_stacks[threading.get_ident()]
 
+    def _get_variables(self):
+        stack = self._get_stack()
+        return stack[-1].variables if stack else None
+
     def __getitem__(self, key):
-        variables = self.__contains__(key)
+        variables = self._get_variables()
         if variables:
             return variables[key]
         raise StackVarLookupError(f'stack variable {key!r} is not defined in thread scope')
 
     def __contains__(self, key):
-        stack = self._get_stack()
-        for pack in reversed(stack):
-            if key in pack.variables:
-                return pack.variables
+        return key in self._get_variables()
 
     def get_undeclared_diff(self, keys):
-        stack = self._get_stack()
-        if stack:
-            diff = keys - set.union(*(set(v.variables) for v in stack))
+        variables = self._get_variables()
+        if variables:
+            diff = keys - set(variables)
             return diff
         return keys
 
