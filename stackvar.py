@@ -23,7 +23,7 @@ class AUTO_NAMESPACE(_Namespace):
     pass
 
 
-class DEFAULT_NAMESPACE(_Namespace):
+class CURRENT_NAMESPACE(_Namespace):
     pass
 
 
@@ -72,24 +72,25 @@ class Factory(Variable):
 class receive:
     AUTO = AUTO_NAMESPACE
     GLOBAL = GLOBAL_NAMESPACE
-    DEFAULT = DEFAULT_NAMESPACE
+    CURRENT = CURRENT_NAMESPACE
     def __init__(self, namespace=AUTO):
         self.namespace = namespace
 
     def _solve_namespace(self, method):
         if self.namespace == self.AUTO:
             return solve_namespace(method)
-        elif self.namespace != self.DEFAULT:
+        elif self.namespace != self.CURRENT:
             return solve_namespace(self.namespace)
         return _storage.get_current_namespace()
 
     def __call__(self, method):
-        if not get_stack_variables(method):
+        stack_variables = get_stack_variables(method)
+        if not stack_variables:
             return method
         @wraps(method)
         def wrapper(*a, **kw):
             namespace = self._solve_namespace(method)
-            variables = {_param_to_key(namespace, n):v for n,v in get_stack_variables(method).items()}
+            variables = {_param_to_key(namespace, n):v for n,v in stack_variables.items()}
             pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
             first_pos = pos_to_param[0][0]
             last_pos = pos_to_param[-1][0]

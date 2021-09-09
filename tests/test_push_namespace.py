@@ -27,7 +27,7 @@ def intermediary_func2():
     return receiving_function()
 
 
-@sv.receive(sv.receive.DEFAULT)
+@sv.receive(sv.receive.CURRENT)
 def receiving_function(foo_value: sv.Variable = 'default'):
     return foo_value
 
