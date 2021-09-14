@@ -145,41 +145,6 @@ class receive:
         return wrapper
 
 
-def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
-    sign = _get_typed_signature(method)
-    variables_dict = collections.OrderedDict()
-    for pos, (param_name, param) in enumerate(sign.parameters.items()):
-        if issubclass(param.annotation, Variable):
-            variables_dict[param_name] = param.annotation, param.default, pos
-    return variables_dict
-
-
-def _get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
-    # From FastAPI (MIT License)
-    signature = inspect.signature(call)
-    globalns = getattr(call, "__globals__", {})
-    typed_params = [
-        inspect.Parameter(
-            name=param.name,
-            kind=param.kind,
-            default=param.default,
-            annotation=_get_typed_annotation(param, globalns),
-        )
-        for param in signature.parameters.values()
-    ]
-    typed_signature = inspect.Signature(typed_params)
-    return typed_signature
-
-
-def _get_typed_annotation(param: inspect.Parameter, globalns: Dict[str, Any]) -> Any:
-    # From FastAPI (MIT License)
-    annotation = param.annotation
-    if isinstance(annotation, str):
-        annotation = ForwardRef(annotation)
-        annotation = evaluate_forwardref(annotation, globalns, globalns)
-    return annotation
-
-
 class StackVarLookupError(LookupError):
     pass
 
@@ -326,4 +291,39 @@ class Namespace:
     def __contains__(self, name):
         key = _variable_to_key(self.__namespace, name)
         return key in _storage
+
+
+def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
+    sign = _get_typed_signature(method)
+    variables_dict = collections.OrderedDict()
+    for pos, (param_name, param) in enumerate(sign.parameters.items()):
+        if issubclass(param.annotation, Variable):
+            variables_dict[param_name] = param.annotation, param.default, pos
+    return variables_dict
+
+
+def _get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
+    # From FastAPI (MIT License)
+    signature = inspect.signature(call)
+    globalns = getattr(call, "__globals__", {})
+    typed_params = [
+        inspect.Parameter(
+            name=param.name,
+            kind=param.kind,
+            default=param.default,
+            annotation=_get_typed_annotation(param, globalns),
+        )
+        for param in signature.parameters.values()
+    ]
+    typed_signature = inspect.Signature(typed_params)
+    return typed_signature
+
+
+def _get_typed_annotation(param: inspect.Parameter, globalns: Dict[str, Any]) -> Any:
+    # From FastAPI (MIT License)
+    annotation = param.annotation
+    if isinstance(annotation, str):
+        annotation = ForwardRef(annotation)
+        annotation = evaluate_forwardref(annotation, globalns, globalns)
+    return annotation
 
