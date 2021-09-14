@@ -125,10 +125,12 @@ class receive:
                 raise StackVarTypeError(f'{method.__name__}() missing {len(missing)} '
                                         'required positional stack variable'
                                         f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
-            with _storage.send_variables(undeclared_variables):
-                for k in non_passed:
+            for k in non_passed:
+                if k in _storage:
                     kw[_key_to_variable(k)] = _storage[k]
-                return method(*a, **kw)
+                else:
+                    kw[_key_to_variable(k)] = undeclared_variables[k]
+            return method(*a, **kw)
         return wrapper
 
 
