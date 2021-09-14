@@ -308,16 +308,16 @@ def get(*args, **variables):
 
 class Namespace:
     def __init__(self, namespace=GLOBAL_NAMESPACE):
-        self.namespace = namespace
+        self.__namespace = namespace
     def __getattr__(self, name):
-        key = _param_to_key(self.namespace, name)
+        key = _param_to_key(self.__namespace, name)
         if key in _storage:
             return _storage[key]
         raise AttributeError(f'Stack variable {name!r} undefined')
     def __getitem__(self, name):
-        key = _param_to_key(self.namespace, name)
+        key = _param_to_key(self.__namespace, name)
         return _storage[key]
     def __contains__(self, name):
-        key = _param_to_key(self.namespace, name)
+        key = _param_to_key(self.__namespace, name)
         return key in _storage
 
