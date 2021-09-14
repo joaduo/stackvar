@@ -70,19 +70,15 @@ def cheat_sheet_doc():
     with stackvar.send(send_email, email='rsanchez@example.com'):
         send_email()
 
-    # Use global namespace (avoid using it, will be deprecated soon)
-    @stackvar.receive(stackvar.GLOBAL_NAMESPACE)
-    def send_email_global(email: stackvar.Variable = 'morty@example.com'):
-        print(f'Sending email to={email}')
-    with stackvar.send(email='rsanchez@example.com'):
-        send_email_global()
-
     # Without decorator
     ns_uuid2 = stackvar.Namespace(uuid.uuid4())
     def send_email_nodecorator():
         email1 = ns_uuid2.email1
         # setting default value for a variable
         email2 = getattr(ns_uuid2, 'email2', 'jerry@example.com')
+        print(f'Sending email1 to={email1} and {email2}')
+        # another fancier way to set a default
+        email2 = stackvar.get(ns_uuid2, email2='summer@example.com')
         print(f'Sending email1 to={email1} and {email2}')
     with stackvar.send(ns_uuid2, email1='rsanchez@example.com'):
         send_email_nodecorator()
