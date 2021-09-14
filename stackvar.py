@@ -15,11 +15,6 @@ import uuid
 class _Namespace:
     pass
 
-
-class GLOBAL_NAMESPACE(_Namespace):
-    pass
-
-
 class AUTO_NAMESPACE(_Namespace):
     pass
 
@@ -38,19 +33,12 @@ def send(*namespaces, **stack_variables):
     return _storage.send_variables(namespaced_variables)
 
 
-def push_namespace(namespace, **stack_variables):
-    stack_variables = {_variable_to_key(namespace, n):v for n,v in stack_variables.items()}
-    return _storage.send_variables(stack_variables, namespace)
-
-
 def solve_namespace(receiver):
     # https://docs.python.org/3/library/inspect.html#types-and-members
     if isinstance(receiver, str):
         return receiver
     elif isinstance(receiver, (Namespace, uuid.UUID)):
         return str(receiver)
-    elif receiver == GLOBAL_NAMESPACE:
-        return 'global::'
     elif hasattr(receiver, '__qualname__'):
         while hasattr(receiver, '__wrapped__'):
             receiver = receiver.__wrapped__
@@ -74,7 +62,6 @@ class Factory(Variable):
 
 class receive:
     AUTO = AUTO_NAMESPACE
-    GLOBAL = GLOBAL_NAMESPACE
     CURRENT = CURRENT_NAMESPACE
     def __init__(self, namespace=AUTO):
         self.namespace = namespace
@@ -84,7 +71,7 @@ class receive:
             return solve_namespace(method)
         elif self.namespace != self.CURRENT:
             return solve_namespace(self.namespace)
-        return _storage.get_current_namespace()
+        raise LookupError('No namespace defined')
 
     def __call__(self, method):
         stack_variables = get_stack_variables(method)
@@ -172,7 +159,7 @@ class _VariablesStorage:
         self._thread_stacks = collections.defaultdict(list)
 
     def send_variables(self, variables_dict: Dict[str,Any], current_namespace=None):
-        namespace = current_namespace or self.get_current_namespace()
+        namespace = current_namespace
         stack = self._thread_stacks[threading.get_ident()]
         length = len(stack) + 1
         last_pack = stack[-1] if stack else _SentPack(namespace, dict())
@@ -186,12 +173,6 @@ class _VariablesStorage:
                 assert len(stack) == length, 'You must exit contexts in the correct order'
                 stack.pop()
         return WithCtx()
-
-    def get_current_namespace(self):
-        stack = self._get_stack()
-        if stack:
-            return stack[-1].namespace
-        return solve_namespace(GLOBAL_NAMESPACE)
 
     def _get_stack(self):
         return self._thread_stacks[threading.get_ident()]
@@ -276,7 +257,7 @@ def get(*args, **variables):
 
 
 class Namespace:
-    def __init__(self, namespace=GLOBAL_NAMESPACE):
+    def __init__(self, namespace):
         self.__namespace = namespace
     def __str__(self):
         return str(self.__namespace)
