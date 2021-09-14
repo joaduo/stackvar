@@ -151,21 +151,20 @@ def _key_to_variable(key):
     return key.split('|')[1]
 
 
-_SentPack = namedtuple('_SentPack', 'namespace variables')
+_SentPack = namedtuple('_SentPack', 'order variables')
 
 
 class _VariablesStorage:
     def __init__(self):
         self._thread_stacks = collections.defaultdict(list)
 
-    def send_variables(self, variables_dict: Dict[str,Any], current_namespace=None):
-        namespace = current_namespace
+    def send_variables(self, variables_dict: Dict[str,Any]):
         stack = self._thread_stacks[threading.get_ident()]
         length = len(stack) + 1
-        last_pack = stack[-1] if stack else _SentPack(namespace, dict())
+        last_variables = stack[-1].variables if stack else dict()
         class WithCtx:
             def __enter__(self):
-                pack = _SentPack(namespace, last_pack.variables.copy())
+                pack = _SentPack(None, last_variables.copy())
                 stack.append(pack)
                 pack.variables.update(variables_dict)
                 return variables_dict
