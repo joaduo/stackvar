@@ -9,6 +9,7 @@ from typing import (
 )
 from pydantic.typing import ForwardRef, evaluate_forwardref
 from collections import namedtuple
+import uuid
 
 
 class _Namespace:
@@ -16,7 +17,7 @@ class _Namespace:
 
 
 class GLOBAL_NAMESPACE(_Namespace):
-    namespace = 'global::'
+    pass
 
 
 class AUTO_NAMESPACE(_Namespace):
@@ -46,8 +47,10 @@ def solve_namespace(receiver):
     # https://docs.python.org/3/library/inspect.html#types-and-members
     if isinstance(receiver, str):
         return receiver
+    elif isinstance(receiver, (Namespace, uuid.UUID)):
+        return str(receiver)
     elif receiver == GLOBAL_NAMESPACE:
-        return receiver.namespace
+        return 'global::'
     elif hasattr(receiver, '__qualname__'):
         while hasattr(receiver, '__wrapped__'):
             receiver = receiver.__wrapped__
@@ -58,7 +61,7 @@ def solve_namespace(receiver):
         return f'{receiver.__module__}.{qualname}{lineno}'
     elif type(type(receiver)) == type:
         return f'{receiver.__module__}.{receiver.__class__.__name__}'
-    raise StackVarTypeError(f'Canno handle receiver type {type(receiver)}')
+    raise StackVarTypeError(f'Cannot handle receiver type {type(receiver)}')
 
 
 class Variable:
@@ -188,7 +191,8 @@ class StackVarTypeError(TypeError):
 def _param_to_key(namespace, param_name):
     if not isinstance(namespace, str):
         namespace = solve_namespace(namespace)
-    return f'{namespace}|{param_name}'
+    key = f'{namespace}|{param_name}'
+    return key
 
 
 def _key_to_param(key):
@@ -229,7 +233,7 @@ class _VariablesStorage:
 
     def _get_variables(self):
         stack = self._get_stack()
-        return stack[-1].variables if stack else None
+        return stack[-1].variables if stack else {}
 
     def __getitem__(self, key):
         variables = self._get_variables()
@@ -309,6 +313,8 @@ def get(*args, **variables):
 class Namespace:
     def __init__(self, namespace=GLOBAL_NAMESPACE):
         self.__namespace = namespace
+    def __str__(self):
+        return str(self.__namespace)
     def __getattr__(self, name):
         key = _param_to_key(self.__namespace, name)
         if key in _storage:
