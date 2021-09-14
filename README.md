@@ -56,20 +56,20 @@ import uuid
 
 def cheat_sheet_doc():
     # Using namespace (recommended method)
-    ns = stackvar.Namespace(uuid.uuid4())
-    @stackvar.receive(ns)
-    def send_email_ns(email: stackvar.Variable = 'morty@example.com'):
-        print(f'Sending email to={email}')
-    with stackvar.send(ns, email='rsanchez@example.com'):
-        send_email_ns()
-
-    # sending to function (automatic namespace, use in small scripts)
-    @stackvar.receive()
+    my_namespace = stackvar.Namespace(uuid.uuid4())
+    @stackvar.receive(my_namespace)
     def send_email(email: stackvar.Variable = 'morty@example.com'):
         print(f'Sending email to={email}')
-    with stackvar.send(send_email, email='rsanchez@example.com'):
+    with stackvar.send(my_namespace, email='rsanchez@example.com'):
         send_email()
-
+ 
+    # Automatic namespace (solved from function)
+    @stackvar.receive()
+    def send_email2(email: stackvar.Variable = 'morty@example.com'):
+        print(f'Sending email to={email}')
+    with stackvar.send(send_email2, email='rsanchez@example.com'):
+        send_email2()
+ 
     # Without decorator
     ns_uuid2 = stackvar.Namespace(uuid.uuid4())
     def send_email_nodecorator():
@@ -82,7 +82,7 @@ def cheat_sheet_doc():
         print(f'Sending email1 to={email1} and {email2}')
     with stackvar.send(ns_uuid2, email1='rsanchez@example.com'):
         send_email_nodecorator()
-
+ 
     # No default values
     ns_uuid3 = stackvar.Namespace(uuid.uuid4())
     @stackvar.receive(ns_uuid3)
@@ -93,6 +93,14 @@ def cheat_sheet_doc():
                        email2='summer@example.com'):
         send_no_default()
 
+    # Using Factory for mutable values
+    ns_uuid4 = stackvar.Namespace(uuid.uuid4())
+    @stackvar.receive(ns_uuid4)
+    def send_factory(email_list: stackvar.Factory = list):
+        email_list.append('squanchy@example.com')
+        print(f'Sending to={email_list}')
+    with stackvar.send(ns_uuid4):
+        send_factory()
 
 if __name__ == '__main__':
     cheat_sheet_doc()
