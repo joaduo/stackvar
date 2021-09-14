@@ -34,12 +34,12 @@ def send(*namespaces, **stack_variables):
     namespaced_variables = {}
     for nspace in namespaces:
         for varn, value in stack_variables.items():
-            namespaced_variables[_param_to_key(nspace, varn)] = value
+            namespaced_variables[_variable_to_key(nspace, varn)] = value
     return _storage.send_variables(namespaced_variables)
 
 
 def push_namespace(namespace, **stack_variables):
-    stack_variables = {_param_to_key(namespace, n):v for n,v in stack_variables.items()}
+    stack_variables = {_variable_to_key(namespace, n):v for n,v in stack_variables.items()}
     return _storage.send_variables(stack_variables, namespace)
 
 
@@ -93,7 +93,7 @@ class receive:
         @wraps(method)
         def wrapper(*a, **kw):
             namespace = self._solve_namespace(method)
-            variables = {_param_to_key(namespace, n):v for n,v in stack_variables.items()}
+            variables = {_variable_to_key(namespace, n):v for n,v in stack_variables.items()}
             pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
             first_pos = pos_to_param[0][0]
             last_pos = pos_to_param[-1][0]
@@ -108,14 +108,14 @@ class receive:
                 # if k is already in kw
                 # the error will raise when calling the method (as if undecorated)
                 # we don't care here
-                passed.add(_param_to_key(namespace, n))
+                passed.add(_variable_to_key(namespace, n))
             non_passed = set(variables) - passed
             undeclared_diff = _storage.get_undeclared_diff(non_passed)
             if not undeclared_diff:
                 # All variables are declared in the stackvar.namespace
                 # No need to declare them in this scope
                 for k in non_passed:
-                    kw[_key_to_param(k)] = _storage[k]
+                    kw[_key_to_variable(k)] = _storage[k]
                 return method(*a, **kw)
             # Gather variables and values
             undeclared_variables = {}
@@ -140,7 +140,7 @@ class receive:
                                         f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
             with _storage.send_variables(undeclared_variables):
                 for k in non_passed:
-                    kw[_key_to_param(k)] = _storage[k]
+                    kw[_key_to_variable(k)] = _storage[k]
                 return method(*a, **kw)
         return wrapper
 
@@ -188,14 +188,14 @@ class StackVarTypeError(TypeError):
     pass
 
 
-def _param_to_key(namespace, param_name):
+def _variable_to_key(namespace, param_name):
     if not isinstance(namespace, str):
         namespace = solve_namespace(namespace)
     key = f'{namespace}|{param_name}'
     return key
 
 
-def _key_to_param(key):
+def _key_to_variable(key):
     return key.split('|')[1]
 
 
@@ -263,7 +263,7 @@ def _lookup(namespace: Any,
            name: str,
            default: Any=_empty) -> Any:
     namespace = namespace or _storage.get_current_namespace()
-    key = _param_to_key(namespace, name)
+    key = _variable_to_key(namespace, name)
     if key in _storage:
         return _storage[key]
     if default != _empty:
@@ -316,14 +316,14 @@ class Namespace:
     def __str__(self):
         return str(self.__namespace)
     def __getattr__(self, name):
-        key = _param_to_key(self.__namespace, name)
+        key = _variable_to_key(self.__namespace, name)
         if key in _storage:
             return _storage[key]
         raise AttributeError(f'Stack variable {name!r} undefined')
     def __getitem__(self, name):
-        key = _param_to_key(self.__namespace, name)
+        key = _variable_to_key(self.__namespace, name)
         return _storage[key]
     def __contains__(self, name):
-        key = _param_to_key(self.__namespace, name)
+        key = _variable_to_key(self.__namespace, name)
         return key in _storage
 
