@@ -22,7 +22,7 @@ def intermediary_func2():
 
 
 @sv.receive()
-def receiving_function(foo: sv.Factory=defaultdict(int)):
+def receiving_function(foo: sv.Factory= lambda: defaultdict(int)):
     foo['count'] += 1
     return foo
 

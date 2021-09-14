@@ -114,7 +114,7 @@ class receive:
                     # [(pos,name),...]
                     missing.append((variables[k][2], k))
                     continue
-                if isinstance(anno, Factory):
+                if issubclass(anno, Factory):
                     # We declared the stack variable type as a factory
                     value = value()
                 undeclared_variables[k] = value
