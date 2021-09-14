@@ -20,7 +20,7 @@ def long_description():
 setup(
   name = name,
   py_modules=[name],
-  version = '1.3.0',
+  version = '3.0.0',
   description = 'Dispatch function\'s parameters through the callstack omitting arguments on intermediary functions. (a.k.a.: stack variable)',
   long_description=long_description(),
   long_description_content_type='text/x-rst',
