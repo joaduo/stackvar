@@ -2,6 +2,71 @@
 
 Dispatch function's parameters through the callstack omitting arguments on intermediary functions.
 
+## Summary example
+
+Let's suppose you have 4 functions nested in the call stack like this:
+
+```python
+def func1():
+  value_for_func4 = 10
+  func2()
+
+def func2():
+  func3()
+
+def func3():
+  func4()
+
+def func4(value):
+  #need to use value_for_func4 here
+  #print(value_for_func4)
+  ...
+```
+
+If you want to make `value_for_func4` to reach `func4` you have these standard options
+
+1. explicitly passing argument `value_for_func4` through all 4 functions.
+2. using a `global value_for_func4` variable.
+3. move all the functions `func1 ... func4` inside an object and setting a shared property `self.value_for_func4`.
+4. passing a context object with `context.value_for_func4` or using `**kwargs` dictionary through the functions.
+
+With `stackvar` you have a fifth option, which is having a side channel to dispatch variables through the call stack.
+Things would be written as:
+
+```python
+def func1():
+    with stackvar.send(func4, value_for_func4=10):
+        func2()
+
+def func2():
+    func3()
+
+def func3():
+    func4()
+
+@stackvar.receive()
+def send_email(value_for_func4: stackvar.Variable = None):
+    print(f'value_for_func4={value_for_func4}')
+```
+
+Advantages:
+- avoids clogging functions arguments
+- avoids clogging the global namespace
+- avoids clogging the object's namespace
+- each thread has its own value
+- no need to use objects to solve the problem (still can do functional programming)
+- you can define default value
+- you can override when calling the receiver directly
+- you can dispatch to a function or to a namespace (defined by a UUID)
+
+Disadvantages
+- not every debugging tools are not prepared to take `stackvar` into account.
+- adds `stackvar` and `pydantic` as dependencies
+- single programmer project in beta state
+
+Warnings
+- You can't send stackvars between threads, this is on purpose, to avoid race conditions for sharing data between threads. You should pass the data to the thread and then send it inside the thread.
+
 ## Installing
 
 https://pypi.org/project/stackvar/
@@ -10,7 +75,7 @@ https://pypi.org/project/stackvar/
 pip install -U stackvar
 ```
 
-## Example
+## Full example
 
 ```python
 import stackvar
@@ -48,7 +113,7 @@ Sending email to=morty@example.com
 Sending email to=jerry@example.com
 ```
 
-## Cheatsheet
+## All features showcase
 
 ```python
 import stackvar
@@ -93,7 +158,7 @@ def cheat_sheet_doc():
                        email2='summer@example.com'):
         send_no_default()
 
-    # Using Factory for mutable values
+    # Using a Factory for default values
     ns_uuid4 = stackvar.Namespace(uuid.uuid4())
     @stackvar.receive(ns_uuid4)
     def send_factory(email_list: stackvar.Factory = list):

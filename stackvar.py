@@ -191,7 +191,7 @@ class _VariablesStorage:
 
     def __getitem__(self, key):
         variables = self._get_variables()
-        if variables:
+        if key in variables:
             return variables[key]
         raise StackVarLookupError(f'stack variable {key!r} is not defined in thread scope')
 
