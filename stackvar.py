@@ -1,16 +1,22 @@
 import collections
-import threading
-from functools import wraps
 import inspect
+import threading
+import uuid
+
+from functools import wraps
 from typing import (
     Any,
     Callable,
     Dict,
 )
 from typing import ForwardRef
-from pydantic.typing import evaluate_forwardref
-from collections import namedtuple
-import uuid
+
+from pydantic.version import VERSION as P_VERSION
+if P_VERSION.startswith("2."):
+    from pydantic._internal._typing_extra import eval_type_lenient
+    evaluate_forwardref = eval_type_lenient
+else:
+    from pydantic.typing import evaluate_forwardref
 
 
 class _Namespace:
@@ -154,7 +160,7 @@ def _key_to_variable(key):
     return key.split('|')[1]
 
 
-_SentPack = namedtuple('_SentPack', 'order variables')
+_SentPack = collections.namedtuple('_SentPack', 'order variables')
 
 
 class _VariablesStorage:
