@@ -20,7 +20,7 @@ def long_description():
 setup(
   name = name,
   py_modules=[name],
-  version = '3.0.0',
+  version = '3.0.2',
   description = 'Dispatch function\'s parameters through the callstack omitting arguments on intermediary functions. (a.k.a.: stack variable)',
   long_description=long_description(),
   long_description_content_type='text/x-rst',
@@ -29,5 +29,5 @@ setup(
   license='MIT',
   url = 'https://gitlab.com/joaduo/'+name,
   keywords = ['stack', 'callstack', 'variable', 'parameter'],
-  install_requires=[],
+  install_requires=['pydantic<2'],
 )

@@ -7,7 +7,8 @@ from typing import (
     Callable,
     Dict,
 )
-from pydantic.typing import ForwardRef, evaluate_forwardref
+from typing import ForwardRef
+from pydantic.typing import evaluate_forwardref
 from collections import namedtuple
 import uuid
 
@@ -286,6 +287,7 @@ def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
 
 def _get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
     # From FastAPI (MIT License)
+    # https://github.com/tiangolo/fastapi/blob/0.105.0/fastapi/dependencies/utils.py#L31
     signature = inspect.signature(call)
     globalns = getattr(call, "__globals__", {})
     typed_params = [
