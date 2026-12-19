@@ -1,7 +1,20 @@
 # Plan: Modernización de `stackvar` — release 3.4.0
 
 Fecha: 2026-12-19
-Estado: propuesto
+Estado: implementado (5 commits en main; publicación a PyPI pendiente —
+la hará el usuario manualmente). Verificado localmente: suite completa
+verde (16 tests, pydantic 2.14.4), `twine check` PASSED en sdist+wheel,
+smoke test del wheel instalado en venv limpio.
+
+Notas de implementación (desvíos menores del plan original):
+- `MANIFEST.in` con `prune tests` fue necesario: el sdist de setuptools
+  incluye `tests/` por defecto (el wheel nunca lo incluyó).
+- `setup.py`/`requirements.txt`/`pytest.ini` se eliminaron en Fase 1 (no en
+  Fase 4): el `import six` de `setup.py` rompía el build aislado de `uv`.
+- El sdist incluye `setup.cfg`/`stackvar.egg-info/` generados por setuptools
+  (artefactos normales del formato, no commiteados).
+- Pendiente fuera del repo: pushear a GitHub para que corra el workflow
+  (el remoto GitLab se mantiene como espejo).
 
 Renovación del packaging (`setup.py`/`requirements.txt` → `pyproject.toml` +
 `uv`), migración de la dependencia a `pydantic>=2`, workflow de GitHub Actions
