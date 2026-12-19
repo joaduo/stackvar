@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stackvar"
+version = "3.4.0"
+description = "Dispatch function's parameters through the callstack omitting arguments on intermediary functions. (a.k.a.: stack variable)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{name = "Joaquin Duo", email = "joaduo@gmail.com"}]
+keywords = ["stack", "callstack", "variable", "parameter"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Testing",
+]
+
+dependencies = [
+    "pydantic>=2,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/joaduo/stackvar"
+Issues = "https://github.com/joaduo/stackvar/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.setuptools]
+py-modules = ["stackvar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
