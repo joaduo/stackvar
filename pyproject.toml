@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stackvar"
-version = "3.4.0"
+version = "4.0.0"
 description = "Dispatch function's parameters through the callstack omitting arguments on intermediary functions. (a.k.a.: stack variable)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -23,10 +23,6 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Testing",
-]
-
-dependencies = [
-    "pydantic>=2,<3",
 ]
 
 [project.urls]

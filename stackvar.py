@@ -11,8 +11,6 @@ from typing import (
 )
 from typing import ForwardRef
 
-from pydantic._internal._typing_extra import eval_type_lenient as evaluate_forwardref
-
 
 class _Namespace:
     pass
@@ -111,7 +109,7 @@ class receive:
             missing = []
             for k in undeclared_diff:
                 anno, value, pos = variables[k]
-                if value == inspect._empty:
+                if value == inspect.Parameter.empty:
                     # Gather non declared empty values (no default value)
                     # [(pos,name),...]
                     missing.append((variables[k][2], k))
@@ -308,7 +306,14 @@ def _get_typed_annotation(param: inspect.Parameter, globalns: Dict[str, Any]) ->
     # From FastAPI (MIT License)
     annotation = param.annotation
     if isinstance(annotation, str):
-        annotation = ForwardRef(annotation)
-        annotation = evaluate_forwardref(annotation, globalns, globalns)
+        seen = set()
+        while isinstance(annotation, str) and annotation not in seen:
+            seen.add(annotation)
+            try:
+                annotation = eval(annotation, globalns)
+            except NameError:
+                return ForwardRef(annotation)
+            if annotation is None:
+                annotation = type(None)
     return annotation
 
