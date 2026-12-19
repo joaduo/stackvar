@@ -11,12 +11,7 @@ from typing import (
 )
 from typing import ForwardRef
 
-from pydantic.version import VERSION as P_VERSION
-if P_VERSION.startswith("2."):
-    from pydantic._internal._typing_extra import eval_type_lenient
-    evaluate_forwardref = eval_type_lenient
-else:
-    from pydantic.typing import evaluate_forwardref
+from pydantic._internal._typing_extra import eval_type_lenient as evaluate_forwardref
 
 
 class _Namespace:
