@@ -1,5 +1,8 @@
 # stackvar
 
+[![.github/workflows/tests.yml](https://github.com/joaduo/stackvar/actions/workflows/tests.yml/badge.svg)](https://github.com/joaduo/stackvar/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/stackvar)](https://pypi.org/project/stackvar/)
+
 Dispatch function's parameters through the callstack omitting arguments on intermediary functions.
 
 ## Summary example
@@ -61,7 +64,7 @@ Advantages:
 
 Disadvantages
 - not every debugging tools are not prepared to take `stackvar` into account.
-- adds `stackvar` and `pydantic` as dependencies
+- adds `stackvar` and `pydantic>=2` as dependencies
 - single programmer project in beta state
 
 Warnings
@@ -174,4 +177,4 @@ if __name__ == '__main__':
 
 ## More docs
 
-Check examples at https://gitlab.com/joaduo/stackvar/-/tree/main/tests
+Check examples at https://github.com/joaduo/stackvar/tree/main/tests
