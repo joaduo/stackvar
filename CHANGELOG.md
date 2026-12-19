@@ -11,6 +11,16 @@
 ### Changed
 
 - `inspect._empty` replaced by the public `inspect.Parameter.empty`.
+- Variable storage now uses `contextvars.ContextVar` instead of a
+  per-thread stack of sent packs. Thread isolation is preserved and
+  `asyncio` tasks are now isolated as well.
+
+### Fixed
+
+- Stack variables no longer leak between coroutines sharing the same
+  thread: each `asyncio` task sees only the variables sent inside its
+  own context (tasks created within a `send` context still inherit
+  them).
 
 ## 3.4.0 (2026-12-19)
 

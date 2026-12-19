@@ -1,6 +1,6 @@
 import collections
+import contextvars
 import inspect
-import threading
 import uuid
 
 from functools import wraps
@@ -153,40 +153,32 @@ def _key_to_variable(key):
     return key.split('|')[1]
 
 
-_SentPack = collections.namedtuple('_SentPack', 'order variables')
-
-
 class _VariablesStorage:
     def __init__(self):
-        self._thread_stacks = collections.defaultdict(list)
+        self._variables = contextvars.ContextVar('stackvar_variables', default=None)
 
     def send_variables(self, variables_dict: Dict[str,Any]):
-        stack = self._thread_stacks[threading.get_ident()]
-        length = len(stack) + 1
-        last_variables = stack[-1].variables if stack else dict()
+        storage = self
         class WithCtx:
+            def __init__(self):
+                self._tokens = []
             def __enter__(self):
-                pack = _SentPack(None, last_variables.copy())
-                stack.append(pack)
-                pack.variables.update(variables_dict)
+                current = storage._variables.get() or {}
+                token = storage._variables.set({**current, **variables_dict})
+                self._tokens.append(token)
                 return variables_dict
             def __exit__(self, exc_type, exc_val, exc_tb):
-                assert len(stack) == length, 'You must exit contexts in the correct order'
-                stack.pop()
+                storage._variables.reset(self._tokens.pop())
         return WithCtx()
 
-    def _get_stack(self):
-        return self._thread_stacks[threading.get_ident()]
-
     def _get_variables(self):
-        stack = self._get_stack()
-        return stack[-1].variables if stack else {}
+        return self._variables.get() or {}
 
     def __getitem__(self, key):
         variables = self._get_variables()
         if key in variables:
             return variables[key]
-        raise StackVarLookupError(f'stack variable {key!r} is not defined in thread scope')
+        raise StackVarLookupError(f'stack variable {key!r} is not defined in context scope')
 
     def __contains__(self, key):
         return key in self._get_variables()
@@ -215,7 +207,7 @@ def _lookup(namespace: Any,
         return _storage[key]
     if default != _empty:
         return default
-    raise StackVarLookupError(f'Stack variable {key!r} is not defined in thread scope')
+    raise StackVarLookupError(f'Stack variable {key!r} is not defined in context scope')
 
 
 def get(*args, **variables):

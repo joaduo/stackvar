@@ -56,7 +56,7 @@ Advantages:
 - avoids clogging functions arguments
 - avoids clogging the global namespace
 - avoids clogging the object's namespace
-- each thread has its own value
+- each thread and each asyncio task has its own value
 - no need to use objects to solve the problem (still can do functional programming)
 - you can define default value
 - you can override when calling the receiver directly
@@ -69,6 +69,7 @@ Disadvantages
 
 Warnings
 - You can't send stackvars between threads, this is on purpose, to avoid race conditions for sharing data between threads. You should pass the data to the thread and then send it inside the thread.
+- Stack variables are scoped to the current context (`contextvars`): asyncio tasks created inside a `send` context inherit the variables, while sibling tasks don't see them.
 
 ## Installing
 
