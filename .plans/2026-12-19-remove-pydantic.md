@@ -1,7 +1,18 @@
 # Plan: Eliminar pydantic — `stackvar` standalone (release 4.0.0)
 
 Fecha: 2026-12-19
-Estado: propuesto
+Estado: implementado (3 commits en main; publicación a PyPI pendiente —
+la hará el usuario manualmente). Verificado localmente: 16 tests verdes
+en Python 3.9, 3.12 y 3.14; wheel instala solo `stackvar` (sin
+Requires-Dist); smoke test funcional + edge cases (anotación
+doble-comillada resuelve, no resoluble → TypeError igual que antes).
+
+Notas de implementación:
+- `3.4.0` ya estaba publicada en PyPI al ejecutar → 4.0.0 quedó como
+  release limpio encima; CHANGELOG de 3.4.0 marcado con fecha.
+- El smoke test de anotación no resoluble crashea en **decoración**
+  (`get_stack_variables` → `issubclass`), no en la llamada — mismo
+  comportamiento que con pydantic, verificado.
 
 Quitar la única dependencia externa (`pydantic`) reemplazando la evaluación
 de forward references por stdlib, convirtiendo `stackvar` en un paquete
