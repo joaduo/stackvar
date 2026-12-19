@@ -7,6 +7,12 @@
 - **pydantic dependency** — `stackvar` is now zero-dependency (pure
   stdlib). Forward-reference evaluation of string annotations uses `eval`
   on the function's globals instead of `pydantic._internal`.
+- **Implicit "current namespace" leftovers** — `receive.CURRENT`,
+  `CURRENT_NAMESPACE`, and the `send()`/`get()` code paths that called
+  the long-removed `_storage.get_current_namespace()` (they raised
+  `AttributeError` since 2021). Namespaces are now always explicit:
+  `send()` and `get()` raise `StackVarTypeError` when no namespace is
+  provided.
 
 ### Changed
 

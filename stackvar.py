@@ -19,13 +19,9 @@ class AUTO_NAMESPACE(_Namespace):
     pass
 
 
-class CURRENT_NAMESPACE(_Namespace):
-    pass
-
-
 def send(*namespaces, **stack_variables):
     if not namespaces:
-        namespaces = [_storage.get_current_namespace()]
+        raise StackVarTypeError('send() requires at least one namespace')
     namespaced_variables = {}
     for nspace in namespaces:
         for varn, value in stack_variables.items():
@@ -62,16 +58,13 @@ class Factory(Variable):
 
 class receive:
     AUTO = AUTO_NAMESPACE
-    CURRENT = CURRENT_NAMESPACE
     def __init__(self, namespace=AUTO):
         self.namespace = namespace
 
     def _solve_namespace(self, method):
         if self.namespace == self.AUTO:
             return solve_namespace(method)
-        elif self.namespace != self.CURRENT:
-            return solve_namespace(self.namespace)
-        raise LookupError('No namespace defined')
+        return solve_namespace(self.namespace)
 
     def __call__(self, method):
         stack_variables = get_stack_variables(method)
@@ -201,7 +194,8 @@ class _empty:
 def _lookup(namespace: Any,
            name: str,
            default: Any=_empty) -> Any:
-    namespace = namespace or _storage.get_current_namespace()
+    if namespace is None:
+        raise StackVarTypeError('Please provide a namespace')
     key = _variable_to_key(namespace, name)
     if key in _storage:
         return _storage[key]
@@ -213,34 +207,28 @@ def _lookup(namespace: Any,
 def get(*args, **variables):
     """
     Examples:
-        get(foo=10)                # lookup 'foo' stack variable in the global namespace, use 10 as default if missing
-        get('mynamespace', foo=10) # same as above, but inside the namespace 'mynamespace'
+        get('mynamespace', 'foo')   # lookup 'foo' stack variable in 'mynamespace',
+                                    # raises StackVarLookupError if not found
+        get('mynamespace', foo=10)  # same as above, using 10 as default if missing
+        get(ns, foo=10, bar=20)     # multiple lookups, returns a tuple of values
 
-        get('foo')                # lookup 'foo' stack variable in the global namespace, no default value
-                                  # raises StackVarLookupError if not found
-        get('mynamespace', 'foo') # same as above, but inside the namespace 'mynamespace'
-
-    Note that when you provide a namespace it can be string or any object,
-    as far as `stackvar.solve_namespace` can solve a string for it.
+    The namespace is required and can be a string or any object that
+    `stackvar.solve_namespace` can handle (function, UUID, Namespace, ...).
     """
-    assert 0 <= len(args) <= 2, 'Only provide 0, 1 or 2 positional arguments'
     if not variables:
-        assert args, 'Please provide arguments.'
-        if len(args) == 1 and not variables:
-            namespace = _storage.get_current_namespace()
-            name = args[0]
-            default = _empty
-        elif len(args) == 2:
-            namespace = args[0]
-            name = args[1]
-            default = _empty
+        if len(args) != 2:
+            raise StackVarTypeError(
+                'Please provide a namespace and a variable name: get(namespace, name)')
+        namespace, name = args
+        default = _empty
     else:
-        if len(args) == 1:
-            namespace = args[0]
-        else:
-            # They are passing more than 1 positional arguments with kwargs present
-            assert not args, 'Please provide 0 or 1 positional arguments when passing kwargs'
-            namespace = _storage.get_current_namespace()
+        if len(args) > 1:
+            raise StackVarTypeError(
+                'Please provide 0 or 1 positional arguments when passing kwargs')
+        if not args:
+            raise StackVarTypeError(
+                'Please provide a namespace: get(namespace, name=default)')
+        namespace = args[0]
         if len(variables) == 1:
             name, default = next(iter(variables.items()))
         else:

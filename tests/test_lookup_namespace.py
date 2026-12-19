@@ -22,6 +22,22 @@ def test():
             pass
 
 
+def test_namespace_is_required():
+    calls = [
+        lambda: sv.send(foo_value='sent'),
+        lambda: sv.get('foo_value'),
+        lambda: sv.get(foo_value='sent'),
+        lambda: sv.get(),
+        lambda: sv.get(None, 'foo_value'),
+    ]
+    for call in calls:
+        try:
+            call()
+            raise AssertionError('Should raise StackVarTypeError')
+        except sv.StackVarTypeError:
+            pass
+
+
 def receiving_function2():
     foo, bar = sv.get(receiving_function2, foo=None, bar=None)
     return foo, bar
@@ -53,3 +69,4 @@ def receiving_function():
 
 if __name__ == '__main__':
     test()
+    test_namespace_is_required()
