@@ -61,10 +61,10 @@ Advantages:
 - you can define default value
 - you can override when calling the receiver directly
 - you can dispatch to a function or to a namespace (defined by a UUID)
+- zero dependencies
 
 Disadvantages
 - not every debugging tools are not prepared to take `stackvar` into account.
-- adds `stackvar` and `pydantic>=2` as dependencies
 - single programmer project in beta state
 
 Warnings

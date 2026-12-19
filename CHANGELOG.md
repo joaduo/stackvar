@@ -1,6 +1,18 @@
 # Changelog
 
-## 3.4.0 (unreleased)
+## 4.0.0 (unreleased)
+
+### Removed
+
+- **pydantic dependency** — `stackvar` is now zero-dependency (pure
+  stdlib). Forward-reference evaluation of string annotations uses `eval`
+  on the function's globals instead of `pydantic._internal`.
+
+### Changed
+
+- `inspect._empty` replaced by the public `inspect.Parameter.empty`.
+
+## 3.4.0 (2026-12-19)
 
 ### Changed
 
