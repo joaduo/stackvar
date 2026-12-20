@@ -20,13 +20,35 @@
 - Variable storage now uses `contextvars.ContextVar` instead of a
   per-thread stack of sent packs. Thread isolation is preserved and
   `asyncio` tasks are now isolated as well.
+- Stack variable injection now binds caller arguments with
+  `inspect.Signature.bind_partial` instead of positional-index
+  bookkeeping, so every parameter kind (`/`, `*`, keyword-only) is handled
+  natively. `get_stack_variables` now returns `inspect.Parameter` objects
+  (internal API).
+- Parameters whose value resolves to their plain declared default are no
+  longer passed explicitly — Python applies the default natively.
 
 ### Fixed
 
+- Stack variables are no longer lost when extra positional arguments are
+  passed to functions mixing `*args`/keyword-only parameters (e.g.
+  `def f(*args, foo: Variable)` called as `f(1, 2, 3)` now receives `foo`).
+- Functions with non-class annotations (`Optional[int]`, `Callable[...]`,
+  etc.) on sibling parameters no longer crash at decoration time.
+- Positional-only parameters with a declared default now fall back to the
+  default instead of raising `TypeError`.
 - Stack variables no longer leak between coroutines sharing the same
   thread: each `asyncio` task sees only the variables sent inside its
   own context (tasks created within a `send` context still inherit
   them).
+
+### Added
+
+- `StackVarTypeError` with clear messages for unsupported signatures:
+  `Variable` annotation on `*args`/`**kwargs` parameters, unresolvable
+  string annotations, and injection into positional-only parameters.
+- Signature-matrix and callable-variation tests
+  (`tests/test_signatures.py`, `tests/test_callables.py`).
 
 ## 3.4.0 (2026-12-19)
 

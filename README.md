@@ -70,6 +70,10 @@ Disadvantages
 Warnings
 - You can't send stackvars between threads, this is on purpose, to avoid race conditions for sharing data between threads. You should pass the data to the thread and then send it inside the thread.
 - Stack variables are scoped to the current context (`contextvars`): asyncio tasks created inside a `send` context inherit the variables, while sibling tasks don't see them.
+- Positional-only parameters (`def f(x: Variable, /)`) cannot be injected: pass them explicitly. A declared default still applies when no value is sent.
+- `*args` and `**kwargs` parameters cannot be annotated with `Variable`/`Factory` — `receive()` raises `StackVarTypeError` at decoration time.
+- Decorators applied between `@receive()` and the function must use `functools.wraps`; otherwise `inspect.signature` sees `(*args, **kwargs)` and nothing is injected.
+- For `@classmethod`/`@staticmethod`, `@receive()` must be applied first (innermost): `@classmethod` on top of `@receive()`. On Python >= 3.10 the reverse order also works for `@staticmethod` (classmethod objects are never callable).
 
 ## Installing
 

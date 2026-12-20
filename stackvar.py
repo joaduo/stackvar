@@ -67,50 +67,46 @@ class receive:
         return solve_namespace(self.namespace)
 
     def __call__(self, method):
-        stack_variables = get_stack_variables(method)
+        signature = _get_typed_signature(method)
+        stack_variables = _get_stack_variables(signature)
         if not stack_variables:
             return method
+        param_order = {name: pos for pos, name in enumerate(signature.parameters)}
         @wraps(method)
         def wrapper(*a, **kw):
             namespace = self._solve_namespace(method)
-            variables = {_variable_to_key(namespace, n):v for n,v in stack_variables.items()}
-            pos_to_param  = tuple((pos, name) for name, (anno, value, pos) in variables.items())
-            first_pos = pos_to_param[0][0]
-            last_pos = pos_to_param[-1][0]
-            pos_to_param = collections.OrderedDict(pos_to_param)
-            ##
-            passed = set()
-            if first_pos < len(a):
-                for pos in range(first_pos, max(last_pos + 1, len(a))):
-                    if pos in pos_to_param:
-                        passed.add(pos_to_param[pos])
-            for n in kw:
-                # if k is already in kw
-                # the error will raise when calling the method (as if undecorated)
-                # we don't care here
-                passed.add(_variable_to_key(namespace, n))
+            try:
+                bound = signature.bind_partial(*a, **kw)
+            except TypeError:
+                # Invalid call: let the wrapped function raise the native error
+                return method(*a, **kw)
+            variables = {_variable_to_key(namespace, n): p for n, p in stack_variables.items()}
+            passed = {_variable_to_key(namespace, n) for n in bound.arguments}
             non_passed = set(variables) - passed
             undeclared_diff = _storage.get_undeclared_diff(non_passed)
             if not undeclared_diff:
                 # All variables are declared in the stackvar.namespace
                 # No need to declare them in this scope
                 for k in non_passed:
-                    kw[_key_to_variable(k)] = _storage[k]
+                    _inject_variable(kw, k, _storage[k], variables[k])
                 return method(*a, **kw)
             # Gather variables and values
             undeclared_variables = {}
             missing = []
             for k in undeclared_diff:
-                anno, value, pos = variables[k]
-                if value == inspect.Parameter.empty:
+                param = variables[k]
+                if param.default is inspect.Parameter.empty:
                     # Gather non declared empty values (no default value)
                     # [(pos,name),...]
-                    missing.append((variables[k][2], k))
+                    missing.append((param_order[param.name], k))
                     continue
-                if issubclass(anno, Factory):
+                value = param.default
+                if issubclass(param.annotation, Factory):
                     # We declared the stack variable type as a factory
                     value = value()
-                undeclared_variables[k] = value
+                    undeclared_variables[k] = (value, True)
+                else:
+                    undeclared_variables[k] = (value, False)
             if missing:
                 # Print in the right order
                 missing = [repr(n) for _,n in sorted(missing)]
@@ -120,9 +116,12 @@ class receive:
                                         f'{"s" if len(missing) > 1 else ""}: {", ".join(missing)}')
             for k in non_passed:
                 if k in _storage:
-                    kw[_key_to_variable(k)] = _storage[k]
-                else:
-                    kw[_key_to_variable(k)] = undeclared_variables[k]
+                    _inject_variable(kw, k, _storage[k], variables[k])
+                elif k in undeclared_variables:
+                    value, must_inject = undeclared_variables[k]
+                    if must_inject:
+                        _inject_variable(kw, k, value, variables[k])
+                    # Plain defaults are omitted: Python applies them natively
             return method(*a, **kw)
         return wrapper
 
@@ -257,11 +256,44 @@ class Namespace:
 
 def get_stack_variables(method: Callable[..., Any]) -> Dict[str, Any]:
     sign = _get_typed_signature(method)
+    return _get_stack_variables(sign)
+
+
+def _get_stack_variables(sign: inspect.Signature):
     variables_dict = collections.OrderedDict()
-    for pos, (param_name, param) in enumerate(sign.parameters.items()):
-        if issubclass(param.annotation, Variable):
-            variables_dict[param_name] = param.annotation, param.default, pos
+    for param in sign.parameters.values():
+        if _is_variable_param(param):
+            variables_dict[param.name] = param
     return variables_dict
+
+
+def _is_variable_param(param: inspect.Parameter) -> bool:
+    annotation = param.annotation
+    if annotation is inspect.Parameter.empty:
+        return False
+    if isinstance(annotation, ForwardRef):
+        raise StackVarTypeError(
+            f'Cannot resolve annotation {annotation.__forward_arg__!r} for '
+            f'parameter {param.name!r}')
+    if not isinstance(annotation, type) or not issubclass(annotation, Variable):
+        # Non-class annotations (Optional[...], list[...], Callable, ...)
+        # cannot be stack variables and are simply ignored
+        return False
+    if param.kind in (inspect.Parameter.VAR_POSITIONAL,
+                      inspect.Parameter.VAR_KEYWORD):
+        kind = '*args' if param.kind == inspect.Parameter.VAR_POSITIONAL else '**kwargs'
+        raise StackVarTypeError(
+            f'stackvar does not support Variable annotation on {kind} '
+            f'parameter {param.name!r}')
+    return True
+
+
+def _inject_variable(kw, key, value, param: inspect.Parameter):
+    if param.kind == inspect.Parameter.POSITIONAL_ONLY:
+        raise StackVarTypeError(
+            f'Cannot inject stack variable {param.name!r}: positional-only '
+            'parameters cannot be passed by keyword; pass the argument explicitly')
+    kw[_key_to_variable(key)] = value
 
 
 def _get_typed_signature(call: Callable[..., Any]) -> inspect.Signature:
